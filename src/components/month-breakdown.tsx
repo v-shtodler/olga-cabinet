@@ -54,7 +54,7 @@ export function MonthBreakdown({ month, detail, held, closeHref }: { month: stri
                     <Link key={s.id} href={`/shoots/${s.id}`} className="kv items-center" style={{ background: `color-mix(in srgb, ${col} 14%, transparent)` }}>
                       <span className="min-w-0 flex items-center gap-2">
                         <span className="chip shrink-0" style={{ background: col, color: brandText(col) }}>{fmtShort(s.date)}</span>
-                        <span className="truncate text-[14px] text-muted">ціна {money(s.price)}</span>
+                        {Number(s.price) !== got ? <span className="truncate text-[14px] text-muted">ціна {money(s.price)}</span> : null}
                       </span>
                       <b className="num shrink-0" style={{ color: brandInk(col) }}>{money(got)}</b>
                     </Link>
