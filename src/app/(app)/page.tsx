@@ -98,7 +98,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               );
             })}
           </div>
-          <div className="flex gap-1.5 sm:gap-2 mt-1.5">{m12.map((m, i) => <span key={m.key} className="flex-1 text-center text-[10px] sm:text-[11px] font-medium" style={{ color: m.key === picked || (!picked && i === 11) ? "var(--fg)" : "var(--muted)" }}>{m.label}</span>)}</div>
+          <div className="flex gap-1.5 sm:gap-2 mt-1.5">{m12.map((m, i) => <span key={m.key} className="flex-1 text-center text-[10px] sm:text-[11px] font-medium" style={{ color: m.key === picked || (!picked && i === 11) ? "var(--fg)" : "var(--muted)" }}>{m.label.slice(0, 3)}<span className="hidden sm:inline">{m.label.slice(3)}</span></span>)}</div>
           <p className="text-[13px] text-muted mt-3.5">Усього за 12 місяців — <b className="num text-fg">{money(total12)}</b> · <b className="text-fg">{shoots12}</b> {plural(shoots12, "зйомка", "зйомки", "зйомок")}</p>
 
           {picked && detail ? <MonthBreakdown month={picked} detail={detail} held={heldIn(picked)} closeHref={`/?p=${period}`} /> : null}

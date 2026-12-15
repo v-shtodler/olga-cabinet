@@ -80,7 +80,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                   ))}
                 </div>
                 <div className={`flex mt-1.5 ${dense ? "gap-[3px]" : "gap-1.5 sm:gap-2"}`}>
-                  {bars.map((b) => <span key={b.key} className={`flex-1 text-center font-medium text-muted min-w-0 leading-tight ${dense ? "text-[9px]" : "text-[10px] sm:text-[11px]"}`}>{b.label}{dense && b.key.endsWith("-01") ? <span className="block opacity-70">{b.key.slice(2, 4)}</span> : null}</span>)}
+                  {bars.map((b) => <span key={b.key} className={`flex-1 text-center font-medium text-muted min-w-0 leading-tight ${dense ? "text-[9px]" : "text-[10px] sm:text-[11px]"}`}>{b.label.slice(0, 3)}<span className="hidden sm:inline">{b.label.slice(3)}</span>{dense && b.key.endsWith("-01") ? <span className="block opacity-70">{b.key.slice(2, 4)}</span> : null}</span>)}
                 </div>
               </>
             ) : <div className="empty">За цей період витрат немає.</div>}
