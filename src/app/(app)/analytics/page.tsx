@@ -1,17 +1,22 @@
 import Link from "next/link";
 import { format, startOfQuarter, endOfQuarter, subQuarters } from "date-fns";
 import { uk } from "date-fns/locale";
-import { getShoots, getIncomeMonthly, getSavings, getSettings, getTaxQuarters, getTaxPaid } from "@/lib/data";
+import { getShoots, getIncomeMonthly, getSavings, getSettings, getTaxQuarters, getTaxPaid, getMonthIncome } from "@/lib/data";
 import { nowKyiv, iso, todayISO, money, moneyK, plural, brandColor, brandText, taxTimeline, fmtDate, fx, CURRENCIES, CUR_COLOR } from "@/lib/domain";
 import { Kpi } from "@/components/ui";
+import { MonthBreakdown } from "@/components/month-breakdown";
 import { CsvButton } from "./csv-button";
 
 export const metadata = { title: "Аналітика" };
 
-export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ p?: string; y?: string }> }) {
-  const { p = "year" } = await searchParams;
+export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ p?: string; y?: string; m?: string }> }) {
+  const { p = "year", m: mParam } = await searchParams;
+  const picked = /^\d{4}-\d{2}$/.test(mParam ?? "") ? mParam! : null; // month opened under the chart
   const now = nowKyiv(); const today = todayISO(); const y = now.getFullYear();
-  const [shoots, monthly, savings, settings, quarters, taxPaid] = await Promise.all([getShoots(), getIncomeMonthly(), getSavings(), getSettings(), getTaxQuarters(), getTaxPaid()]);
+  const [shoots, monthly, savings, settings, quarters, taxPaid, detail] = await Promise.all([
+    getShoots(), getIncomeMonthly(), getSavings(), getSettings(), getTaxQuarters(), getTaxPaid(),
+    picked ? getMonthIncome(picked) : Promise.resolve(null),
+  ]);
   // Period: this quarter, one calendar year, or everything. "year" (the old link) means the current year.
   const years = [...new Set([...monthly.map((m) => m.month.slice(0, 4)), String(y)])].sort().reverse();
   const period = p === "quarter" || p === "all" ? p : years.includes(p) ? p : String(y);
@@ -105,22 +110,29 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         <section className="card flex-1 min-w-0">
           <h2 className="text-[17px] font-semibold mb-3">Отримано по місяцях · {chartLabel}</h2>
           <div className={`flex items-end h-[190px] ${dense ? "gap-[3px]" : "gap-1.5 sm:gap-2"} ${m12.length < 6 ? "justify-center" : ""}`}>
-            {m12.map((m, i) => (
-              <div key={i} className={`flex-1 min-w-0 flex flex-col items-center justify-end h-full gap-1.5 ${m12.length < 6 ? "max-w-[150px]" : ""}`}>
-                {m.income > 0 && (
-                  <span className="font-semibold num whitespace-nowrap" style={{ color: m.key === chartNow ? "var(--accent)" : "var(--muted)" }}>
-                    {dense ? <span className="text-[9px]">{moneyK(m.income)}</span> : <>
-                      <span className="sm:hidden text-[10px]">{moneyK(m.income)}</span>
-                      <span className="hidden sm:inline text-[10px] lg:text-[11px]">{money(m.income)}</span>
-                    </>}
-                  </span>
-                )}
-                <i className="block w-full rounded-t-[6px] rounded-b-[2px]" style={{ height: Math.max(4, Math.round(m.income / max12 * 150)), background: m.key === chartNow ? "linear-gradient(180deg, var(--accent-2), var(--accent))" : "linear-gradient(180deg, color-mix(in srgb, var(--accent) 42%, transparent), color-mix(in srgb, var(--accent) 16%, transparent))" }} />
-              </div>
-            ))}
+            {m12.map((m) => {
+              const on = m.key === picked; const strong = on || (!picked && m.key === chartNow);
+              return (
+                <Link key={m.key} href={on ? `/analytics?p=${period}` : `/analytics?p=${period}&m=${m.key}`} scroll={false} replace
+                  aria-label={`${m.label}: ${money(m.income)}`} title={on ? "Згорнути" : "Показати замовників місяця"}
+                  className={`flex-1 min-w-0 flex flex-col items-center justify-end h-full gap-1.5 rounded-[8px] transition-colors hover:bg-[var(--fill-3)] ${m12.length < 6 ? "max-w-[150px]" : ""}`}
+                  style={on ? { background: "var(--accent-tint)" } : undefined}>
+                  {m.income > 0 && (
+                    <span className="font-semibold num whitespace-nowrap" style={{ color: strong ? "var(--accent)" : "var(--muted)" }}>
+                      {dense ? <span className="text-[9px]">{moneyK(m.income)}</span> : <>
+                        <span className="sm:hidden text-[10px]">{moneyK(m.income)}</span>
+                        <span className="hidden sm:inline text-[10px] lg:text-[11px]">{money(m.income)}</span>
+                      </>}
+                    </span>
+                  )}
+                  <i className="block w-full rounded-t-[6px] rounded-b-[2px]" style={{ height: Math.max(4, Math.round(m.income / max12 * 150)), background: strong ? "linear-gradient(180deg, var(--accent-2), var(--accent))" : "linear-gradient(180deg, color-mix(in srgb, var(--accent) 42%, transparent), color-mix(in srgb, var(--accent) 16%, transparent))" }} />
+                </Link>
+              );
+            })}
           </div>
-          <div className={`flex mt-1.5 ${dense ? "gap-[3px]" : "gap-1.5 sm:gap-2"} ${m12.length < 6 ? "justify-center" : ""}`}>{m12.map((m, i) => <span key={i} className={`flex-1 text-center font-medium min-w-0 leading-tight ${dense ? "text-[9px]" : "text-[10px] sm:text-[11px]"} ${m12.length < 6 ? "max-w-[150px]" : ""}`} style={{ color: m.key === chartNow ? "var(--fg)" : "var(--muted)" }}>{m.label}{dense && m.key.endsWith("-01") ? <span className="block opacity-70">{m.year}</span> : null}</span>)}</div>
+          <div className={`flex mt-1.5 ${dense ? "gap-[3px]" : "gap-1.5 sm:gap-2"} ${m12.length < 6 ? "justify-center" : ""}`}>{m12.map((m) => <span key={m.key} className={`flex-1 text-center font-medium min-w-0 leading-tight ${dense ? "text-[9px]" : "text-[10px] sm:text-[11px]"} ${m12.length < 6 ? "max-w-[150px]" : ""}`} style={{ color: m.key === picked || (!picked && m.key === chartNow) ? "var(--fg)" : "var(--muted)" }}>{m.label}{dense && m.key.endsWith("-01") ? <span className="block opacity-70">{m.year}</span> : null}</span>)}</div>
           <p className="text-[13px] text-muted mt-3.5">Усього за {chartLabel} — <b className="num text-fg">{money(total12)}</b>{best12.income > 0 ? <> · найкращий місяць — <b className="text-fg">{best12.label}</b> (<span className="num">{money(best12.income)}</span>)</> : null}</p>
+          {picked && detail ? <MonthBreakdown month={picked} detail={detail} held={shoots.filter((s) => s.status !== "cancelled" && s.date.startsWith(picked)).length} closeHref={`/analytics?p=${period}`} /> : null}
         </section>
       </div>
       <div className="grid gap-3.5 mt-3.5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))" }}>

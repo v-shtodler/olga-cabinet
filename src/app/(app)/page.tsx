@@ -1,26 +1,14 @@
 import Link from "next/link";
-import { format, parseISO, subMonths, startOfMonth, startOfQuarter, endOfQuarter, endOfMonth } from "date-fns";
+import { format, subMonths, startOfMonth, startOfQuarter, endOfQuarter, endOfMonth } from "date-fns";
 import { uk } from "date-fns/locale";
 import { getShoots, getSettings, getTaxQuarters, getIncomeMonthly, getMonthIncome } from "@/lib/data";
-import { nowKyiv, todayISO, iso, money, moneyK, fmtDate, fmtShort, plural, brandColor, brandInk, brandText, STATUS_UA, STATUS_TONE, type ShootView } from "@/lib/domain";
+import { nowKyiv, todayISO, iso, money, moneyK, fmtDate, plural, brandColor, STATUS_UA, STATUS_TONE } from "@/lib/domain";
 import { Kpi, Chip, DateBox } from "@/components/ui";
+import { MonthBreakdown } from "@/components/month-breakdown";
 
 type Period = "month" | "quarter" | "year";
 const PERIODS: [Period, string][] = [["month", "Місяць"], ["quarter", "Квартал"], ["year", "Рік"]];
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-
-/* Payments of the opened month, folded into clients and their shoots (income counts by payment date). */
-function byClient(d: { payments: { amount: number; shoot_id: string }[]; shoots: ShootView[] }) {
-  const got = new Map<string, number>();
-  for (const p of d.payments) got.set(p.shoot_id, (got.get(p.shoot_id) ?? 0) + p.amount);
-  const out = new Map<string, { id: string; name: string; hue: number; total: number; rows: { s: ShootView; got: number }[] }>();
-  for (const s of d.shoots) {
-    const g = out.get(s.client_id) ?? { id: s.client_id, name: s.client_name, hue: s.client_hue, total: 0, rows: [] };
-    g.total += got.get(s.id) ?? 0; g.rows.push({ s, got: got.get(s.id) ?? 0 });
-    out.set(s.client_id, g);
-  }
-  return [...out.values()].map((g) => ({ ...g, rows: g.rows.sort((a, b) => a.s.date.localeCompare(b.s.date)) })).sort((a, b) => b.total - a.total);
-}
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ p?: string; m?: string }> }) {
   const sp = await searchParams;
@@ -60,9 +48,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     const d = startOfMonth(subMonths(now, 11 - i)); const k = format(d, "yyyy-MM");
     return { d, key: k, label: format(d, "LLL", { locale: uk }).replace(".", ""), income: monthly.filter((m) => m.month.startsWith(k)).reduce((a, m) => a + m.income, 0) };
   });
+  const heldIn = (key: string) => active.filter((s) => s.date.startsWith(key)).length; // shoots the month itself held
   const max12 = Math.max(...m12.map((m) => m.income), 1);
   const total12 = m12.reduce((a, m) => a + m.income, 0);
-  const best = m12.slice().sort((a, b) => b.income - a.income)[0];
+  const shoots12 = m12.reduce((a, m) => a + heldIn(m.key), 0);
 
   return (
     <>
@@ -110,59 +99,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             })}
           </div>
           <div className="flex gap-1.5 sm:gap-2 mt-1.5">{m12.map((m, i) => <span key={m.key} className="flex-1 text-center text-[10px] sm:text-[11px] font-medium" style={{ color: m.key === picked || (!picked && i === 11) ? "var(--fg)" : "var(--muted)" }}>{m.label}</span>)}</div>
-          <p className="text-[13px] text-muted mt-3.5">Усього за 12 місяців — <b className="num text-fg">{money(total12)}</b>{best.income > 0 ? <> · найкращий місяць — {format(best.d, "LLLL", { locale: uk })} ({money(best.income)})</> : null}</p>
+          <p className="text-[13px] text-muted mt-3.5">Усього за 12 місяців — <b className="num text-fg">{money(total12)}</b> · <b className="text-fg">{shoots12}</b> {plural(shoots12, "зйомка", "зйомки", "зйомок")}</p>
 
-          {picked && detail ? (() => {
-            const groups = byClient(detail);
-            const sum = groups.reduce((a, g) => a + g.total, 0) + detail.legacy;
-            return (
-              <div className="mt-3.5 pt-3.5" style={{ borderTop: "0.5px solid var(--hair)" }}>
-                <div className="flex justify-between items-baseline gap-3 mb-3">
-                  <h3 className="text-[15px] font-semibold min-w-0 truncate">
-                    {cap(format(parseISO(`${picked}-01`), "LLLL yyyy", { locale: uk }))} — <span className="num">{money(sum)}</span>
-                  </h3>
-                  <Link href={`/?p=${period}`} scroll={false} replace className="text-[13px] font-semibold text-accent shrink-0">Згорнути</Link>
-                </div>
-
-                {groups.length > 0 && (
-                  <div className="flex flex-col gap-3">
-                    {groups.map((g) => {
-                      const col = brandColor(g.hue);
-                      return (
-                        <div key={g.id} className="min-w-0">
-                          <div className="flex justify-between items-baseline gap-2 mb-1.5">
-                            <Link href={`/clients/${g.id}`} className="font-semibold truncate" style={{ color: brandInk(col) }}>{g.name}</Link>
-                            <span className="text-[13px] text-muted num shrink-0">{money(g.total)} · {g.rows.length} {plural(g.rows.length, "зйомка", "зйомки", "зйомок")}</span>
-                          </div>
-                          <div className="flex flex-col gap-1.5">
-                            {g.rows.map(({ s, got }) => (
-                              <Link key={s.id} href={`/shoots/${s.id}`} className="kv items-center" style={{ background: `color-mix(in srgb, ${col} 14%, transparent)` }}>
-                                <span className="min-w-0 flex items-center gap-2">
-                                  <span className="chip shrink-0" style={{ background: col, color: brandText(col) }}>{fmtShort(s.date)}</span>
-                                  <span className="truncate text-[14px]">{s.location ?? "Без локації"}<span className="text-muted"> · ціна {money(s.price)}</span></span>
-                                </span>
-                                <b className="num shrink-0" style={{ color: brandInk(col) }}>{money(got)}</b>
-                              </Link>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {detail.legacy > 0 && (
-                  <div className={`kv items-center ${groups.length ? "mt-2.5" : ""}`}>
-                    <span className="min-w-0 truncate text-[14px]">Історичний дохід — внесений однією сумою за місяць</span>
-                    <b className="num shrink-0">{money(detail.legacy)}</b>
-                  </div>
-                )}
-
-                {!groups.length && !detail.legacy ? <div className="empty">У цьому місяці надходжень не було.</div> : null}
-                {groups.length > 0 && <p className="text-[12px] text-muted mt-2.5">Суми — за датою оплати; поруч із зйомкою видно її ціну.</p>}
-              </div>
-            );
-          })() : null}
+          {picked && detail ? <MonthBreakdown month={picked} detail={detail} held={heldIn(picked)} closeHref={`/?p=${period}`} /> : null}
         </section>
 
         <section className="card flex-[1_1_320px] min-w-0">
