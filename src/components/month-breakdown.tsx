@@ -2,8 +2,9 @@ import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import { uk } from "date-fns/locale";
 import { money, fmtShort, plural, brandColor, brandInk, brandText, type ShootView } from "@/lib/domain";
+import { Avatar } from "@/components/ui";
 
-export type MonthDetail = { payments: { amount: number; shoot_id: string }[]; shoots: ShootView[]; legacy: number };
+export type MonthDetail = { payments: { amount: number; shoot_id: string }[]; shoots: ShootView[]; looks: Record<string, string | null>; legacy: number };
 
 /* Payments of the opened month, folded into clients and their shoots. */
 function byClient(d: MonthDetail) {
@@ -27,12 +28,12 @@ export function MonthBreakdown({ month, detail, held, closeHref }: { month: stri
 
   return (
     <div className="mt-3.5 pt-3.5" style={{ borderTop: "0.5px solid var(--hair)" }}>
-      <div className="flex justify-between items-baseline gap-3 mb-3">
-        <h3 className="text-[15px] font-semibold min-w-0 truncate">
+      <div className="flex justify-between items-baseline gap-3 mb-3 flex-wrap">
+        <h3 className="text-[15px] font-semibold min-w-0">
           {name[0].toUpperCase() + name.slice(1)} — <span className="num">{money(sum)}</span>
           {held > 0 || !detail.legacy ? <span className="font-medium text-muted"> · {held} {plural(held, "зйомка", "зйомки", "зйомок")}</span> : null}
         </h3>
-        <Link href={closeHref} scroll={false} replace className="text-[13px] font-semibold text-accent shrink-0">Згорнути</Link>
+        <Link href={closeHref} scroll={false} replace className="hidden sm:inline text-[13px] font-semibold text-accent shrink-0">Згорнути</Link>
       </div>
 
       {groups.length > 0 && (
@@ -41,8 +42,11 @@ export function MonthBreakdown({ month, detail, held, closeHref }: { month: stri
             const col = brandColor(g.hue);
             return (
               <div key={g.id} className="min-w-0">
-                <div className="flex justify-between items-baseline gap-2 mb-1.5">
-                  <Link href={`/clients/${g.id}`} className="font-semibold truncate" style={{ color: brandInk(col) }}>{g.name}</Link>
+                <div className="flex justify-between items-center gap-2 mb-1.5">
+                  <Link href={`/clients/${g.id}`} className="flex items-center gap-2 min-w-0">
+                    <Avatar name={g.name} hue={g.hue} src={detail.looks[g.id]} size={24} />
+                    <span className="font-semibold truncate" style={{ color: brandInk(col) }}>{g.name}</span>
+                  </Link>
                   <span className="text-[13px] text-muted num shrink-0">{money(g.total)} · {g.rows.length} {plural(g.rows.length, "зйомка", "зйомки", "зйомок")}</span>
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -50,7 +54,7 @@ export function MonthBreakdown({ month, detail, held, closeHref }: { month: stri
                     <Link key={s.id} href={`/shoots/${s.id}`} className="kv items-center" style={{ background: `color-mix(in srgb, ${col} 14%, transparent)` }}>
                       <span className="min-w-0 flex items-center gap-2">
                         <span className="chip shrink-0" style={{ background: col, color: brandText(col) }}>{fmtShort(s.date)}</span>
-                        <span className="truncate text-[14px]">{s.location ?? "Без локації"}<span className="text-muted"> · ціна {money(s.price)}</span></span>
+                        <span className="truncate text-[14px] text-muted">ціна {money(s.price)}</span>
                       </span>
                       <b className="num shrink-0" style={{ color: brandInk(col) }}>{money(got)}</b>
                     </Link>

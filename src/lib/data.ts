@@ -81,7 +81,7 @@ export async function getIncomeMonthly(): Promise<{ month: string; income: numbe
 }
 /** What one month of income was made of: payments of that month with their shoots and clients,
     plus the legacy lump sum if the month predates the cabinet. Income is counted by payment date. */
-export async function getMonthIncome(month: string): Promise<{ payments: { id: string; amount: number; paid_on: string; shoot_id: string }[]; shoots: ShootView[]; legacy: number }> {
+export async function getMonthIncome(month: string): Promise<{ payments: { id: string; amount: number; paid_on: string; shoot_id: string }[]; shoots: ShootView[]; looks: Record<string, string | null>; legacy: number }> {
   const supabase = await db();
   const from = `${month}-01`;
   const to = iso(endOfMonth(parseISO(from)));
@@ -92,11 +92,15 @@ export async function getMonthIncome(month: string): Promise<{ payments: { id: s
   const payments = (rows ?? []).map((p) => ({ id: p.id as string, amount: Number(p.amount), paid_on: p.paid_on as string, shoot_id: p.shoot_id as string }));
   const ids = [...new Set(payments.map((p) => p.shoot_id))];
   let shoots: ShootView[] = [];
+  const looks: Record<string, string | null> = {}; // client photos, for the avatars in the breakdown
   if (ids.length) {
     const { data } = await supabase.from("v_shoots").select("*").in("id", ids);
     shoots = (data ?? []).map(num) as ShootView[];
+    const clientIds = [...new Set(shoots.map((s) => s.client_id))];
+    const { data: cs } = await supabase.from("clients").select("id, avatar_url").in("id", clientIds);
+    for (const c of cs ?? []) looks[c.id as string] = (c.avatar_url as string | null) ?? null;
   }
-  return { payments, shoots, legacy: Number(old?.amount ?? 0) };
+  return { payments, shoots, looks, legacy: Number(old?.amount ?? 0) };
 }
 export async function getSavings(): Promise<Saving[]> {
   const supabase = await db();
