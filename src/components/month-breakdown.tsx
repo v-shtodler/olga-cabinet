@@ -30,7 +30,7 @@ export function MonthBreakdown({ month, detail, held, closeHref }: { month: stri
       <div className="flex justify-between items-baseline gap-3 mb-3">
         <h3 className="text-[15px] font-semibold min-w-0 truncate">
           {name[0].toUpperCase() + name.slice(1)} — <span className="num">{money(sum)}</span>
-          <span className="font-medium text-muted"> · {held} {plural(held, "зйомка", "зйомки", "зйомок")}</span>
+          {held > 0 || !detail.legacy ? <span className="font-medium text-muted"> · {held} {plural(held, "зйомка", "зйомки", "зйомок")}</span> : null}
         </h3>
         <Link href={closeHref} scroll={false} replace className="text-[13px] font-semibold text-accent shrink-0">Згорнути</Link>
       </div>
