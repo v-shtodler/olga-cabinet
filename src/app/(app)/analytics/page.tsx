@@ -53,9 +53,10 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   const chartLen = Math.max(1, (chartTo.getFullYear() - chartFrom.getFullYear()) * 12 + (chartTo.getMonth() - chartFrom.getMonth()) + 1);
   const m12 = Array.from({ length: chartLen }, (_, i) => {
     const d = new Date(chartFrom.getFullYear(), chartFrom.getMonth() + i, 1);
-    return { key: format(d, "yyyy-MM"), label: format(d, "LLL", { locale: uk }).replace(".", ""), year: format(d, "yy"), income: monthly.find((m) => m.month.startsWith(format(d, "yyyy-MM")))?.income ?? 0 };
+    return { key: format(d, "yyyy-MM"), label: format(d, "LLL", { locale: uk }).replace(".", ""), full: format(d, "LLLL", { locale: uk }), year: format(d, "yy"), income: monthly.find((m) => m.month.startsWith(format(d, "yyyy-MM")))?.income ?? 0 };
   });
   const dense = m12.length > 12; // too many bars for full sums under each one
+  const roomy = m12.length <= 4; // a quarter: whole month names fit even on a phone
   const chartNow = format(now, "yyyy-MM");
   const chartLabel = period === "quarter" ? `${Math.floor(now.getMonth() / 3) + 1} квартал` : periodYear ? periodYear : "увесь час";
   const max12 = Math.max(...m12.map((m) => m.income), 1);
@@ -130,7 +131,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
               );
             })}
           </div>
-          <div className={`flex mt-1.5 ${dense ? "gap-[3px]" : "gap-1.5 sm:gap-2"} ${m12.length < 6 ? "justify-center" : ""}`}>{m12.map((m) => <span key={m.key} className={`flex-1 text-center font-medium min-w-0 leading-tight ${dense ? "text-[9px]" : "text-[10px] sm:text-[11px]"} ${m12.length < 6 ? "max-w-[150px]" : ""}`} style={{ color: m.key === picked || (!picked && m.key === chartNow) ? "var(--fg)" : "var(--muted)" }}>{m.label.slice(0, 3)}<span className="hidden sm:inline">{m.label.slice(3)}</span>{dense && m.key.endsWith("-01") ? <span className="block opacity-70">{m.year}</span> : null}</span>)}</div>
+          <div className={`flex mt-1.5 ${dense ? "gap-[3px]" : "gap-1.5 sm:gap-2"} ${m12.length < 6 ? "justify-center" : ""}`}>{m12.map((m) => <span key={m.key} className={`flex-1 text-center font-medium min-w-0 leading-tight ${dense ? "text-[9px]" : "text-[10px] sm:text-[11px]"} ${m12.length < 6 ? "max-w-[150px]" : ""}`} style={{ color: m.key === picked || (!picked && m.key === chartNow) ? "var(--fg)" : "var(--muted)" }}>{dense ? m.label.slice(0, 3) : roomy ? m.full : <><span className="sm:hidden">{m.label.slice(0, 3)}</span><span className="hidden sm:inline lg:hidden">{m.label}</span><span className="hidden lg:inline">{m.full}</span></>}{dense && m.key.endsWith("-01") ? <span className="block opacity-70">{m.year}</span> : null}</span>)}</div>
           <p className="text-[13px] text-muted mt-3.5">Усього за {chartLabel} — <b className="num text-fg">{money(total12)}</b>{best12.income > 0 ? <> · найкращий місяць — <b className="text-fg">{best12.label}</b> (<span className="num">{money(best12.income)}</span>)</> : null}</p>
           {picked && detail ? <MonthBreakdown month={picked} detail={detail} held={shoots.filter((s) => s.status !== "cancelled" && s.date.startsWith(picked)).length} closeHref={`/analytics?p=${period}`} /> : null}
         </section>
