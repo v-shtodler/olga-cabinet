@@ -47,7 +47,7 @@ export function MonthBreakdown({ month, detail, held, closeHref }: { month: stri
                     <Avatar name={g.name} hue={g.hue} src={detail.looks[g.id]} size={24} />
                     <span className="font-semibold truncate" style={{ color: brandInk(col) }}>{g.name}</span>
                   </Link>
-                  <span className="text-[13px] text-muted num shrink-0">{money(g.total)} · {g.rows.length} {plural(g.rows.length, "зйомка", "зйомки", "зйомок")}</span>
+                  <span className="text-[13px] text-muted num shrink-0">{money(g.total)}</span>
                 </div>
                 <div className="flex flex-col gap-1.5">
                   {g.rows.map(({ s, got }) => (
