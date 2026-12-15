@@ -1,6 +1,8 @@
 /* Server-side data access. Every function runs with the user's session; RLS does the filtering. */
 import { cache } from "react";
+import { endOfMonth, parseISO } from "date-fns";
 import { createClient } from "@/lib/supabase/server";
+import { iso } from "./domain";
 import type { Client, ClientPref, Settings, ShootView, TaxQuarter, Payment, Note, Saving, Expense } from "./domain";
 
 /* One Supabase client per request (React cache). Auth is verified once in the proxy (middleware);
@@ -76,6 +78,25 @@ export async function getIncomeMonthly(): Promise<{ month: string; income: numbe
   const supabase = await db();
   const { data } = await supabase.from("v_income_monthly").select("month, income").order("month");
   return (data ?? []).map((r) => ({ month: r.month as string, income: Number(r.income) }));
+}
+/** What one month of income was made of: payments of that month with their shoots and clients,
+    plus the legacy lump sum if the month predates the cabinet. Income is counted by payment date. */
+export async function getMonthIncome(month: string): Promise<{ payments: { id: string; amount: number; paid_on: string; shoot_id: string }[]; shoots: ShootView[]; legacy: number }> {
+  const supabase = await db();
+  const from = `${month}-01`;
+  const to = iso(endOfMonth(parseISO(from)));
+  const [{ data: rows }, { data: old }] = await Promise.all([
+    supabase.from("payments").select("id, amount, paid_on, shoot_id").gte("paid_on", from).lte("paid_on", to).order("paid_on"),
+    supabase.from("legacy_income").select("amount").eq("month", from).maybeSingle(),
+  ]);
+  const payments = (rows ?? []).map((p) => ({ id: p.id as string, amount: Number(p.amount), paid_on: p.paid_on as string, shoot_id: p.shoot_id as string }));
+  const ids = [...new Set(payments.map((p) => p.shoot_id))];
+  let shoots: ShootView[] = [];
+  if (ids.length) {
+    const { data } = await supabase.from("v_shoots").select("*").in("id", ids);
+    shoots = (data ?? []).map(num) as ShootView[];
+  }
+  return { payments, shoots, legacy: Number(old?.amount ?? 0) };
 }
 export async function getSavings(): Promise<Saving[]> {
   const supabase = await db();
